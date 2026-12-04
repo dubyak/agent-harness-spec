@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.build/
+.mypy_cache/
+.ruff_cache/
+generated/claude-code/
+generated/codex/
+vault/Memory/inbox/*/*.md
+vault/Approvals/*/*.md
+vault/Tasks/*-demo-friday-review-outline.md

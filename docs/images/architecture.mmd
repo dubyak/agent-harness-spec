@@ -1,0 +1,24 @@
+flowchart TB
+  agents["Agents<br/>research, writer, curator<br/>one AGENT.md each"]
+  harness["Harness adapters<br/>Claude Code, Codex<br/>generate native config"]
+  tools["Tools<br/>read-only by default"]
+  vault[("Markdown vault<br/>memory, tasks, approvals<br/>source of truth")]
+  gate{"Approval gate in code<br/>perform refuses until approved"}
+  out["Outbound action<br/>send, buy, delete<br/>recorded only in this demo"]
+  op(["Operator<br/>approves or denies every outbound action<br/>approves memory promotion"])
+  ev["Evals<br/>re-run on model swap"]
+  mon["Monitoring<br/>audit sample, evidence before done"]
+
+  agents --> harness
+  harness --> tools
+  harness <--> vault
+  vault -->|"request, exact draft"| gate
+  op -->|decision| gate
+  gate -->|approved only| out
+  vault -.-> ev
+  vault -.-> mon
+  ev -.-> op
+  mon -.-> op
+
+  classDef planned stroke-dasharray: 5 5,fill:#f6f6f6,color:#444
+  class ev,mon planned
