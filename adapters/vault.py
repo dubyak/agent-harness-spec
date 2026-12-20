@@ -273,12 +273,16 @@ class Vault:
             self._write(path, _render(fields, body))
         return path
 
-    def generate(self, harness):
+    def _output(self, harness):
         _choice(harness, HARNESSES, "harness")
         output = self.root.parent / "generated" / harness
         for path in [output.parent, output]:
             if path.is_symlink():
                 raise VaultError("Generated output must not be a symlink")
+        return output
+
+    def _native(self, harness):
+        _choice(harness, HARNESSES, "harness")
         rendered = {}
         pointer = ("# Generated vault pointer\n\nRead the vault `AGENTS.md` and `Memory/core.md` first.\n"
                    "The vault is `" + self.root.name + "` relative to the repository root.\n"
@@ -312,6 +316,29 @@ class Vault:
             rendered["settings.json"] = json.dumps(settings, indent=2) + "\n"
         else:
             rendered["agents.toml"] = "\n".join(tables)
+        return rendered
+
+    def check(self, harness):
+        """Compare generated native files with a fresh render; return drift lines."""
+        output = self._output(harness)
+        rendered = self._native(harness)
+        drift = []
+        for relative, text in sorted(rendered.items()):
+            path = output / relative
+            if path.is_symlink() or not path.is_file():
+                drift.append(f"missing: {relative}")
+            elif path.read_text(encoding="utf-8") != text:
+                drift.append(f"changed: {relative}")
+        if output.is_dir():
+            for path in sorted(output.rglob("*")):
+                relative = path.relative_to(output).as_posix()
+                if path.is_file() and relative not in rendered:
+                    drift.append(f"stale: {relative}")
+        return drift
+
+    def generate(self, harness):
+        output = self._output(harness)
+        rendered = self._native(harness)
         stale = [path for path in output.rglob("*")
                  if path.is_file() and path.relative_to(output).as_posix() not in rendered]
         if stale:
@@ -330,15 +357,28 @@ class Vault:
             paths.append(path)
         return paths
 
-    def status(self):
+    def status(self, now=None, review_days=7):
+        today = self._now(now).date()
+        oldest = None
         core_lines = sum(bool(line.strip()) and not line.lstrip().startswith("#")
                          for line in self._read(self._path("Memory", "core.md")).splitlines())
         lines = [f"Core digest: {core_lines} nonempty content lines", "Inbox proposals:"]
         for bot in self._bots():
             count = 0
             for path in sorted(self._path("Memory", "inbox", bot).glob("*.md")):
-                count += sum(line.startswith("## ") and " proposal" in line for line in self._read(path).splitlines())
+                found = sum(line.startswith("## ") and " proposal" in line for line in self._read(path).splitlines())
+                count += found
+                try:
+                    day = datetime.strptime(path.stem, "%Y-%m-%d").date()
+                except ValueError:
+                    continue
+                if found and (oldest is None or day < oldest):
+                    oldest = day
             lines.append(f"  {bot}: {count}")
+        if oldest is not None:
+            age = (today - oldest).days
+            flag = f"; review overdue (limit {review_days} days)" if age > review_days else ""
+            lines.append(f"Oldest unreviewed proposal: {age} days{flag}")
         lines.append("Open tasks:")
         task_count = 0
         for path in sorted(self._path("Tasks").glob("*.md")):
@@ -370,6 +410,7 @@ def main(harness, argv=None):
     parser.add_argument("--vault", default="./vault")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("gen")
+    commands.add_parser("check")
     proposal = commands.add_parser("propose")
     for name in ("bot", "type", "summary", "text"):
         proposal.add_argument("--" + name, required=True)
@@ -397,6 +438,14 @@ def main(harness, argv=None):
         if args.command == "gen":
             for path in vault.generate(harness):
                 print("Generated: " + str(path.relative_to(vault.root.parent)))
+        elif args.command == "check":
+            drift = vault.check(harness)
+            for line in drift:
+                print("Drift " + line)
+            if drift:
+                print("Regenerate from vault/Agents; never hand-edit generated files.")
+                return 1
+            print(f"No drift: generated/{harness} matches the agent definitions.")
         elif args.command == "propose":
             path = vault.propose(args.bot, args.type, args.summary, args.text, args.origin, args.confidence, args.scope, args.source)
             print("Proposed: " + str(path.relative_to(vault.root)))

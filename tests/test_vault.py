@@ -102,6 +102,22 @@ class MemoryTests(VaultTestCase):
         self.assertEqual(self.snapshot(self.vault), before)
         self.assertEqual(list(outside.iterdir()), [])
 
+    def test_status_flags_proposals_waiting_past_review_limit(self):
+        from datetime import datetime
+        from adapters.vault import CT, Vault
+
+        vault = Vault(self.vault)
+        for inbox in (self.vault / "Memory/inbox").glob("*/*.md"):
+            inbox.unlink()
+        self.assertNotIn("Oldest unreviewed", vault.status())
+        vault.propose("research", "fact", "Oakline changelog", "Review it Friday.",
+                      now=datetime(2026, 11, 2, 9, tzinfo=CT))
+        fresh = vault.status(now=datetime(2026, 11, 6, 9, tzinfo=CT))
+        self.assertIn("Oldest unreviewed proposal: 4 days", fresh)
+        self.assertNotIn("overdue", fresh)
+        late = vault.status(now=datetime(2026, 11, 20, 9, tzinfo=CT))
+        self.assertIn("Oldest unreviewed proposal: 18 days; review overdue (limit 7 days)", late)
+
 
 class TaskTests(VaultTestCase):
     def test_demo_task_keeps_seed_intact(self):
@@ -147,6 +163,16 @@ class TaskTests(VaultTestCase):
                  "--to", "writer", "--next-step", "Draft the outline.",
                  "--bot", "curator", "--note", "Not the current owner.", succeeds=False)
         self.assertEqual(self.snapshot(self.vault), before)
+
+    def test_wrap_up_is_a_handoff_to_the_current_owner(self):
+        task = self.vault / "Tasks/2026-11-20-friday-review-outline.md"
+        self.cli("claude_code", "handoff", "--task", task.stem, "--to", "research",
+                 "--next-step", "Resume at the Oakline pricing section.",
+                 "--bot", "research", "--note", "Wrap-up: outline half done; notes in Sessions/.")
+        updated = task.read_text()
+        self.assertEqual(frontmatter_value(task, "owner"), "research")
+        self.assertIn("**Next step:** Resume at the Oakline pricing section.", updated)
+        self.assertIn("research: Wrap-up: outline half done", updated)
 
 
 if __name__ == "__main__":

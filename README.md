@@ -50,7 +50,7 @@ python3 -m unittest
 python3 scripts/demo.py
 ```
 
-- `python3 -m unittest` runs all 19 tests against temporary copies of `vault/`.
+- `python3 -m unittest` runs all 22 tests against temporary copies of `vault/`.
 - `python3 scripts/demo.py` runs both adapters end-to-end on a temporary copy of the fictional Northshore Labs vault:
   1. Generates Claude Code and Codex configs from `vault/Agents/<name>/AGENT.md` and proposes a fact to `Memory/inbox/research/`.
   2. Hands off a dated copy of the seed task from `research` to `writer`.
@@ -72,6 +72,12 @@ python3 adapters/codex.py --vault ./vault gen
 - `codex.py gen` writes 8 files under `generated/codex/`: `AGENTS.md`, `agents.toml`, and `{curator,research,writer}.{md,toml}`.
 
 Neither adapter installs config into your home directory or launches a native tool, and generation refuses stale files if an agent is removed.
+
+Run `check` to catch drift. It compares `generated/<harness>/` with a fresh render, lists every missing, hand-edited, or stale file, and exits 1 without writing anything:
+
+```sh
+python3 adapters/codex.py --vault ./vault check
+```
 
 ### Step through the approval gate manually
 
@@ -111,7 +117,7 @@ I wrote this as my personal setup contract and a working local toy. At my last c
 - [GOVERNANCE.md](GOVERNANCE.md): Human oversight, audit trails, model-swap re-tests, and monitoring habits (documented here; not built into the demo).
 - [vault/](vault/): Fictional Northshore Labs / Tide CLI memory cards, `Memory/core.md`, seed task, agent definitions (`research`, `writer`, `curator`), and approval folders.
 - [adapters/](adapters/): Shared vault logic plus Claude Code and Codex adapters.
-- [scripts/demo.py](scripts/demo.py) & [tests/](tests/): Offline walkthrough and 19 unit tests.
+- [scripts/demo.py](scripts/demo.py) & [tests/](tests/): Offline walkthrough and 22 unit tests.
 
 ## Scope
 

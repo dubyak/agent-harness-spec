@@ -22,6 +22,10 @@ When I correct a bot directly, the correction becomes a rule or skill proposal t
 
 A bot may answer "unknown" or "I could not verify this." It must show evidence before it reports a task done. A finished run is not a deploy, and a green summary with no evidence counts as not done.
 
+## Measure drift, not intentions
+
+A setup that is designed but not running looks the same as one that works until you check. I treat three signals as failures: a native config that differs from its source (`check` exits 1), a memory proposal past its review limit, and a vault copy that lags the primary machine. Each one shows up in a command's output, not in my memory of what I set up.
+
 ## Re-test on a model swap
 
 I tune skills and rules against a specific model. A model swap is a change like any other. I re-run the checks before I trust the same skill on a new model, and I compare the new run against a fresh baseline on the same code.
