@@ -99,5 +99,23 @@ class AdapterTests(VaultTestCase):
         self.assertIn("Collect the Oakline changelog notes", claude)
 
 
+    def test_check_reports_hand_edits_missing_and_stale_files(self):
+        for harness, destination, pointer in (("claude_code", "claude-code", "CLAUDE.md"),
+                                              ("codex", "codex", "AGENTS.md")):
+            with self.subTest(harness=harness):
+                generated = self.workspace / "generated" / destination
+                self.assertIn("missing: " + pointer, self.cli(harness, "check", succeeds=False).stdout)
+                self.cli(harness, "gen")
+                self.assertIn("No drift", self.cli(harness, "check").stdout)
+                with (generated / pointer).open("a") as stream:
+                    stream.write("Hand-copied rule.\n")
+                (generated / "extra.md").write_text("leftover\n")
+                before = self.snapshot(generated)
+                result = self.cli(harness, "check", succeeds=False)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("changed: " + pointer, result.stdout)
+                self.assertIn("stale: extra.md", result.stdout)
+                self.assertEqual(self.snapshot(generated), before)
+
 if __name__ == "__main__":
     unittest.main()

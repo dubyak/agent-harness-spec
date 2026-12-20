@@ -39,6 +39,7 @@ def main():
 
         section("Claude Code: generate and propose")
         run(work, "claude_code", "gen")
+        run(work, "claude_code", "check")
         run(work, "claude_code", "propose", "--bot", "research", "--type", "fact",
             "--summary", "Oakline published a changelog for the Friday review",
             "--text", "The Tide CLI Friday review should mention Oakline's fictional changelog.",
